@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,8 +17,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug
+      - run: gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Raydoit-Plus.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Raydoit-Plus-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: Raydoit-Plus
+          path: Raydoit-Plus.apk
+      - name: Publish preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="preview-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" Raydoit-Plus.apk --target "$GITHUB_SHA" --title "Raydoit+ Preview" --notes "Debug APK. Device testing pending." --prerelease
