@@ -27,7 +27,8 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{RaydoitApp()}}
 }
 @Composable fun RaydoitApp(){
- val prefs=LocalContext.current.getSharedPreferences("training",0)
+ val context=LocalContext.current
+ val prefs=context.getSharedPreferences("training",0)
  var db by remember { mutableStateOf(JSONObject(prefs.getString("data","{}") ?: "{}")) }
  fun save(block:(JSONObject)->Unit){val next=JSONObject(db.toString());block(next);prefs.edit().putString("data",next.toString()).apply();db=next}
  var page by remember { mutableStateOf("Home") }
@@ -84,7 +85,7 @@ class MainActivity:ComponentActivity(){
  }
  "Workout"->{
  if(!active){Text("Build your session",style=MaterialTheme.typography.headlineLarge);Text("01 / Energy");levels.forEachIndexed{i,l->FilterChip(selected=level==i,onClick={level=i},label={Text(l)})};Text("02 / Training split");splits.forEachIndexed{i,s->OutlinedButton(onClick={split=i},modifier=Modifier.fillMaxWidth()){Text((if(split==i)"✓  " else "")+s.name+" · "+s.counts[level])}};Text("03 / Preview");plan.forEach{Text(it.name+" · "+it.primary)};Button(onClick={save{it.put("active",true);it.put("split",split);it.put("level",level);it.put("work",System.currentTimeMillis());it.put("logs",JSONObject())}}){Text("Begin session")}}
- else if(selected!=null){val ex=selected!!;TextButton(onClick={selected=null}){Text("← Workout")};Text(ex.name,style=MaterialTheme.typography.headlineLarge);Panel{Text("PRIMARY / "+ex.primary,color=accent);Text("SECONDARY / "+ex.secondary)};val a=logs.optJSONArray(ex.name)?:JSONArray();val weights=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("kg")?:""})};val reps=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("reps")?:"10"})};val done=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optBoolean("done")?:false})};var note by remember(ex.name){mutableStateOf(db.optJSONObject("notes")?.optString(ex.name)?:"")};var error by remember{mutableStateOf("")};Panel{Text("SET / KG / REPS");repeat(3){i->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Text("${i+1}");OutlinedTextField(weights[i],{weights[i]=it},Modifier.weight(1f),label={Text("kg")},singleLine=true);OutlinedTextField(reps[i],{reps[i]=it},Modifier.weight(1f),label={Text("reps")},singleLine=true);Checkbox(done[i],{done[i]=it})}}};Panel{Text("REST  "+time((db.optLong("rest")-now).coerceAtLeast(0)));Row{listOf(60,90,150).forEach{s->TextButton(onClick={save{it.put("rest",System.currentTimeMillis()+s*1000L)}}){Text("${s}s")}}}};OutlinedTextField(note,{note=it},label={Text("Training note")});Text(error);Button(onClick={if((0..2).any{done[it]&&((weights[it].toDoubleOrNull()?.let{v->v.isFinite()&&v>=0}!=true)||(reps[it].toIntOrNull()?:0)<1)})error="Enter valid weight and reps" else {save{d->val l=d.optJSONObject("logs")?:JSONObject();val rows=JSONArray();repeat(3){i->rows.put(JSONObject().put("kg",weights[i].toDoubleOrNull()?.takeIf{it.isFinite()}?:0).put("reps",reps[i].toIntOrNull()?:0).put("done",done[i]))};l.put(ex.name,rows);d.put("logs",l);val n=d.optJSONObject("notes")?:JSONObject();n.put(ex.name,note);d.put("notes",n)};selected=null}}){Text("Save exercise")}}
+ else if(selected!=null){val ex=selected!!;TextButton(onClick={selected=null}){Text("← Workout")};Text(ex.name,style=MaterialTheme.typography.headlineLarge);Panel{Text("PRIMARY / "+ex.primary,color=accent);Text("SECONDARY / "+ex.secondary);MuscleMap(ex)};Row{TextButton(onClick={val uri=android.net.Uri.parse("https://www.youtube.com/results?search_query="+android.net.Uri.encode(ex.name+" exercise proper form"));context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,uri))}){Text("Video guide")}};val a=logs.optJSONArray(ex.name)?:JSONArray();val weights=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("kg")?:""})};val reps=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("reps")?:"10"})};val done=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optBoolean("done")?:false})};var note by remember(ex.name){mutableStateOf(db.optJSONObject("notes")?.optString(ex.name)?:"")};var error by remember{mutableStateOf("")};Panel{Text("SET / KG / REPS");repeat(3){i->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Text("${i+1}");OutlinedTextField(weights[i],{weights[i]=it},Modifier.weight(1f),label={Text("kg")},singleLine=true);OutlinedTextField(reps[i],{reps[i]=it},Modifier.weight(1f),label={Text("reps")},singleLine=true);Checkbox(done[i],{done[i]=it})}}};Panel{Text("REST  "+time((db.optLong("rest")-now).coerceAtLeast(0)));Row{listOf(60,90,150).forEach{s->TextButton(onClick={save{it.put("rest",System.currentTimeMillis()+s*1000L)}}){Text("${s}s")}}}};OutlinedTextField(note,{note=it},label={Text("Training note")});Text(error);Button(onClick={if((0..2).any{done[it]&&((weights[it].toDoubleOrNull()?.let{v->v.isFinite()&&v>=0}!=true)||(reps[it].toIntOrNull()?:0)<1)})error="Enter valid weight and reps" else {save{d->val l=d.optJSONObject("logs")?:JSONObject();val rows=JSONArray();repeat(3){i->rows.put(JSONObject().put("kg",weights[i].toDoubleOrNull()?.takeIf{it.isFinite()}?:0).put("reps",reps[i].toIntOrNull()?:0).put("done",done[i]))};l.put(ex.name,rows);d.put("logs",l);val n=d.optJSONObject("notes")?:JSONObject();n.put(ex.name,note);d.put("notes",n)};selected=null}}){Text("Save exercise")}}
  else{
  Text("LIVE SESSION",color=accent,letterSpacing=2.sp)
  Text(splits[split].name,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black)
@@ -155,3 +156,39 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp)){Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)}}
+
+@Composable private fun MuscleMap(ex:Exercise){
+ val primary=ex.primary.lowercase()
+ val secondary=ex.secondary.lowercase()
+ val base=Color(0xFF555961)
+ val main=Color(0xFFD4FA45)
+ val assist=Color(0xFF8BA64A)
+ fun shade(vararg names:String):Color=when{names.any{primary.contains(it)}->main;names.any{secondary.contains(it)}->assist;else->base}
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+ for(back in listOf(false,true)){
+ Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
+ Text(if(back)"BACK" else "FRONT",color=Color.Gray)
+ Canvas(Modifier.width(115.dp).height(210.dp)){
+ val w=size.width;val h=size.height
+ fun oval(x:Float,y:Float,ww:Float,hh:Float,c:Color){drawOval(c,Offset(x*w,y*h),Size(ww*w,hh*h))}
+ oval(.39f,.02f,.22f,.13f,base)
+ oval(.29f,.15f,.42f,.38f,base)
+ for(side in 0..1){
+ val x=if(side==0).19f else .65f
+ oval(x,.17f,.16f,.14f,shade(if(back)"rear delts" else "front delts","side delts"))
+ oval(x-.025f,.29f,.16f,.16f,shade(if(back)"triceps" else "biceps","brachialis"))
+ oval(x-.04f,.43f,.13f,.16f,shade("forearms"))
+ val t=if(side==0).31f else .51f
+ oval(t,.52f,.18f,.25f,shade(if(back)"hamstrings" else "quadriceps","adductors"))
+ oval(t,.76f,.17f,.20f,shade("calf","calves","gastrocnemius","soleus"))
+ oval(t,.20f,.18f,.12f,if(back)shade("upper back","traps","rotator cuff")else shade("chest"))
+ oval(t,.33f,.18f,.16f,if(back)shade("lats","mid back","spinal erectors","teres major")else shade("core"))
+ if(back)oval(t,.46f,.18f,.10f,shade("glutes"))
+ }
+ }
+ }
+ }
+ }
+ Row(horizontalArrangement=Arrangement.spacedBy(16.dp)){Text("● Primary",color=main);Text("● Secondary",color=assist)}
+ Text("Simplified muscle illustration",style=MaterialTheme.typography.labelSmall,color=Color.Gray)
+}
