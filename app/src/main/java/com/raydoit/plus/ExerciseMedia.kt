@@ -61,7 +61,8 @@ val videoLinks=mapOf("Barbell Bench Press" to "https://www.youtube.com/watch?v=f
  val urls=pictures[name].orEmpty()
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
  urls.forEachIndexed{i,url->
- val bitmap by produceState<android.graphics.Bitmap?>(null,url){value=withContext(Dispatchers.IO){runCatching{val file=java.io.File(context.cacheDir,"exercise_"+url.hashCode()+".jpg");if(!file.exists()){val connection=java.net.URL(url).openConnection();connection.connectTimeout=8000;connection.readTimeout=8000;connection.getInputStream().use{input->file.outputStream().use{input.copyTo(it)}}};BitmapFactory.decodeFile(file.path)?:run{file.delete();null}}.getOrNull()}}
+ var bitmap by remember(url){mutableStateOf<android.graphics.Bitmap?>(null)}
+ LaunchedEffect(url){bitmap=withContext(Dispatchers.IO){runCatching{val file=java.io.File(context.cacheDir,"exercise_"+url.hashCode()+".jpg");if(!file.exists()){val connection=java.net.URL(url).openConnection();connection.connectTimeout=8000;connection.readTimeout=8000;connection.getInputStream().use{input->file.outputStream().use{input.copyTo(it)}}};BitmapFactory.decodeFile(file.path)?:run{file.delete();null}}.getOrNull()}}
  Card(Modifier.weight(1f)){Column{bitmap?.let{Image(it.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().height(140.dp))}?:Text("Image unavailable",Modifier.padding(12.dp));Text(if(i==0)"START" else "FINISH",Modifier.padding(8.dp))}}
  }
  }
