@@ -19,4 +19,3 @@ val splits=listOf(
  Split("Leg Day",listOf(e("Leg Press","Quadriceps","Glutes"),e("Romanian Deadlift","Hamstrings","Glutes, spinal erectors"),e("Seated Leg Curl","Hamstrings","Calves"),e("Standing Calf Raise","Gastrocnemius","Soleus"),e("Leg Extension","Quadriceps",""),e("Split Squat","Quadriceps, glutes","Adductors, core")),listOf(6,4,3)),
  Split("Arms Day",listOf(curl,pushdown,hammer,overhead,cableCurl,single),listOf(6,4,2))
 )
-val coreExercises=listOf(e("Plank","Core","Shoulders, glutes"),e("Dead Bug","Deep abdominals","Hip flexors"),e("Cable Crunch","Rectus abdominis","Obliques"),e("Side Plank","Obliques","Glutes, shoulders"))
