@@ -118,8 +118,36 @@ class MainActivity:ComponentActivity(){
  }}
  };Panel{Text("Cardio · "+time(elapsed("cardio")));OutlinedButton(onClick={toggle("cardio")}){Text("Start / pause cardio")}};Button(onClick={val w=elapsed("work");val c=elapsed("cardio");save{d->val h=d.optJSONArray("history")?:JSONArray();h.put(JSONObject().put("split",splits[split].name).put("date",System.currentTimeMillis()).put("volume",volume(logs)).put("work",w).put("cardio",c).put("logs",logs).put("notes",d.optJSONObject("notes")?:JSONObject()));d.put("history",h);d.put("active",false);listOf("work","workTotal","cardio","cardioTotal","rest","logs","notes").forEach{d.remove(it)}};page="History"}){Text("Finish workout")}}
  }
- "History"->{Text("Your training story",style=MaterialTheme.typography.headlineLarge);for(i in history.length()-1 downTo 0){val h=history.optJSONObject(i)?:continue;Panel{Text(h.optString("split"),style=MaterialTheme.typography.titleLarge);Text(java.text.DateFormat.getDateInstance().format(java.util.Date(h.optLong("date"))));Text("${h.optDouble("volume")} kg · "+time(h.optLong("work")));Text("Cardio "+time(h.optLong("cardio")))}}}
- "Progress"->{Text("Performance",style=MaterialTheme.typography.headlineLarge);Panel{Text("Total training volume");Text((0 until history.length()).sumOf{history.optJSONObject(it)?.optDouble("volume",0.0)?:0.0}.toString()+" kg",style=MaterialTheme.typography.headlineLarge)}}
+ "History"->{
+ Text("TRAINING JOURNAL",color=accent,letterSpacing=2.sp)
+ Text("Every rep counts.",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black)
+ var filter by remember{mutableStateOf("All")}
+ Row(Modifier.fillMaxWidth().then(Modifier),horizontalArrangement=Arrangement.SpaceBetween){Text("Filter by split");TextButton(onClick={val options=listOf("All")+splits.map{it.name};filter=options[(options.indexOf(filter)+1)%options.size]}){Text(filter+" ▾")}}
+ var expanded by remember{mutableIntStateOf(-1)}
+ for(i in history.length()-1 downTo 0){val h=history.optJSONObject(i)?:continue;if(filter!="All"&&h.optString("split")!=filter)continue
+ Panel{Text(java.text.DateFormat.getDateInstance().format(java.util.Date(h.optLong("date"))),color=accent,style=MaterialTheme.typography.labelMedium)
+ Text(h.optString("split"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text("VOLUME",color=Color.Gray);Text("${h.optDouble("volume")} kg")};Column{Text("DURATION",color=Color.Gray);Text(time(h.optLong("work")))};Column{Text("CARDIO",color=Color.Gray);Text(time(h.optLong("cardio")))}}
+ TextButton(onClick={expanded=if(expanded==i)-1 else i}){Text(if(expanded==i)"Hide details" else "View session")}
+ if(expanded==i){val l=h.optJSONObject("logs")?:JSONObject();for(k in l.keys()){Text(k,fontWeight=FontWeight.Bold);val rows=l.optJSONArray(k)?:continue;for(j in 0 until rows.length()){val row=rows.optJSONObject(j)?:continue;if(row.optBoolean("done"))Text("Set ${j+1}   ·   ${row.optDouble("kg")} kg × ${row.optInt("reps")}")};val note=h.optJSONObject("notes")?.optString(k).orEmpty();if(note.isNotBlank())Text(note,color=Color.Gray)}}
+ }}
+ if(history.length()==0)Text("Your completed sessions will appear here.",color=Color.Gray)
+ }
+ "Progress"->{
+ Text("PERFORMANCE LAB",color=accent,letterSpacing=2.sp)
+ Text("Stronger over time.",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black)
+ val sessions=(0 until history.length()).mapNotNull{history.optJSONObject(it)}
+ Panel{Text("LIFETIME VOLUME",color=Color.Gray);Text(String.format(java.util.Locale.US,"%,.0f kg",sessions.sumOf{it.optDouble("volume",0.0)}),style=MaterialTheme.typography.displaySmall,color=accent);Text("${sessions.size} completed sessions")}
+ var chosen by remember{mutableIntStateOf(0)}
+ val exercises=splits.flatMap{it.exercises}.distinctBy{it.name}
+ val ex=exercises[chosen]
+ var menu by remember{mutableStateOf(false)}
+ Box{OutlinedButton(onClick={menu=true}){Text(ex.name+" ▾")};DropdownMenu(expanded=menu,onDismissRequest={menu=false}){exercises.forEachIndexed{i,e->DropdownMenuItem(text={Text(e.name)},onClick={chosen=i;menu=false})}}}
+ val points=sessions.mapNotNull{h->val rows=h.optJSONObject("logs")?.optJSONArray(ex.name)?:return@mapNotNull null;(0 until rows.length()).mapNotNull{j->rows.optJSONObject(j)?.takeIf{it.optBoolean("done")}?.optDouble("kg",0.0)}.maxOrNull()}
+ Panel{Text("HEAVIEST SET",color=Color.Gray);Text((points.maxOrNull()?.toString()?:"—")+" kg",style=MaterialTheme.typography.displaySmall,color=accent)
+ if(points.isEmpty())Text("Log this exercise to unlock your trend.") else Canvas(Modifier.fillMaxWidth().height(150.dp)){val peak=points.maxOrNull()?.coerceAtLeast(1.0)?:1.0;val coords=points.mapIndexed{i,v->Offset(8.dp.toPx()+(size.width-16.dp.toPx())*i/(points.size-1).coerceAtLeast(1),size.height-8.dp.toPx()-(size.height-16.dp.toPx())*(v/peak).toFloat())};coords.zipWithNext().forEach{(p,q)->drawLine(accent,p,q,3.dp.toPx())};coords.forEach{drawCircle(accent,4.dp.toPx(),it)}}
+ Text("Weight trend · completed sessions",color=Color.Gray)}
+ }
  else->{Text("Settings",style=MaterialTheme.typography.headlineLarge);Text("Raydoit+ · Local storage")}
  }
  }
