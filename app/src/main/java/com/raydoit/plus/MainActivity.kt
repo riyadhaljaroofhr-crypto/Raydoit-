@@ -128,8 +128,27 @@ class MainActivity:ComponentActivity(){
  }
  Row{listOf(60,90,150).forEach{sec->TextButton(onClick={save{it.put("rest",System.currentTimeMillis()+sec*1000L)}}){Text("${sec}s")}}}
  }}
- };Panel{Text("Cardio · "+time(elapsed("cardio")));Row{Checkbox(db.optBoolean("cardioDone"),{checked->save{it.put("cardioDone",checked)}});Text("Cardio completed")};OutlinedButton(onClick={toggle("cardio")}){Text("Start / pause cardio")}};Button(onClick={confirmFinish=true}){Text("Finish workout")};if(confirmFinish)AlertDialog(onDismissRequest={confirmFinish=false},title={Text("Finish session?")},text={Text("Save completed sets to your training journal.")},dismissButton={TextButton(onClick={confirmFinish=false}){Text("Keep training")}},confirmButton={TextButton(onClick={confirmFinish=false;val w=elapsed("work");val c=elapsed("cardio");save{d->val h=d.optJSONArray("history")?:JSONArray();h.put(JSONObject().put("split",splits[split].name).put("date",System.currentTimeMillis()).put("volume",volume(logs)).put("work",w).put("cardio",c).put("cardioDone",d.optBoolean("cardioDone")).put("logs",logs).put("notes",d.optJSONObject("notes")?:JSONObject()));d.put("history",h);d.put("active",false);listOf("work","workTotal","cardio","cardioTotal","cardioDone","rest","logs","notes","swaps").forEach{d.remove(it)}};page="History"}){Text("Save session")}})}
+ };Panel{Text("Cardio · "+time(elapsed("cardio")));Row{Checkbox(db.optBoolean("cardioDone"),{checked->save{it.put("cardioDone",checked)}});Text("Cardio completed")};OutlinedButton(onClick={toggle("cardio")}){Text("Start / pause cardio")}};Button(onClick={confirmFinish=true}){Text("Finish workout")};if(confirmFinish)AlertDialog(onDismissRequest={confirmFinish=false},title={Text("Finish session?")},text={Text("Save completed sets to your training journal.")},dismissButton={TextButton(onClick={confirmFinish=false}){Text("Keep training")}},confirmButton={TextButton(onClick={confirmFinish=false;val w=elapsed("work");val c=elapsed("cardio");save{d->val h=d.optJSONArray("history")?:JSONArray();h.put(JSONObject().put("split",splits[split].name).put("date",System.currentTimeMillis()).put("volume",volume(logs)).put("work",w).put("cardio",c).put("cardioDone",d.optBoolean("cardioDone")).put("logs",logs).put("notes",d.optJSONObject("notes")?:JSONObject()));d.put("history",h);d.put("active",false);listOf("work","workTotal","cardio","cardioTotal","cardioDone","rest","logs","notes","swaps").forEach{d.remove(it)}};page="Summary"}){Text("Save session")}})}
  }
+ "Summary"->{
+ val latest=history.optJSONObject(history.length()-1)
+ if(latest!=null){
+ Text("SESSION COMPLETE",color=accent,letterSpacing=2.sp)
+ Text("Work done.",style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Black)
+ Text(latest.optString("split"),style=MaterialTheme.typography.headlineSmall)
+ val current=latest.optDouble("volume",0.0)
+ val prior=(history.length()-2 downTo 0).mapNotNull{history.optJSONObject(it)}.firstOrNull{it.optString("split")==latest.optString("split")}
+ Panel{Text("TOTAL VOLUME",color=Color.Gray);Text(String.format(java.util.Locale.US,"%,.1f kg",current),style=MaterialTheme.typography.displaySmall,color=accent)
+ if(prior!=null){val old=prior.optDouble("volume",0.0);val diff=current-old;Text(String.format(java.util.Locale.US,"%+.1f kg vs previous matching session",diff));if(old>0)Text(String.format(java.util.Locale.US,"%+.1f%%",diff/old*100))}else Text("First recorded session for this split")}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Card(Modifier.weight(1f)){Column(Modifier.padding(16.dp)){Text("TRAINING");Text(time(latest.optLong("work")),style=MaterialTheme.typography.headlineMedium)}};Card(Modifier.weight(1f)){Column(Modifier.padding(16.dp)){Text("CARDIO");Text(time(latest.optLong("cardio")),style=MaterialTheme.typography.headlineMedium)}}}
+ val currentLogs=latest.optJSONObject("logs")?:JSONObject()
+ val records=mutableListOf<String>()
+ fun best(rows:JSONArray?):Double?=if(rows==null)null else (0 until rows.length()).mapNotNull{rows.optJSONObject(it)?.takeIf{row->row.optBoolean("done")}?.optDouble("kg",0.0)}.maxOrNull()
+ for(name in currentLogs.keys()){val weight=best(currentLogs.optJSONArray(name))?:continue;val oldBest=(0 until history.length()-1).mapNotNull{best(history.optJSONObject(it)?.optJSONObject("logs")?.optJSONArray(name))}.maxOrNull();if(oldBest!=null&&weight>oldBest)records.add("$name · $weight kg")}
+ Panel{Text("PERSONAL RECORDS",color=accent);if(records.isEmpty())Text("No new weight records this session.") else records.forEach{Text(it,fontWeight=FontWeight.Bold)}}
+ Button(onClick={page="Home"},modifier=Modifier.fillMaxWidth()){Text("Back to dashboard")}
+ OutlinedButton(onClick={page="History"},modifier=Modifier.fillMaxWidth()){Text("View training journal")}
+ }}
  "History"->{
  Text("TRAINING JOURNAL",color=accent,letterSpacing=2.sp)
  Text("Every rep counts.",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black)
