@@ -41,6 +41,8 @@ class MainActivity:ComponentActivity(){
  val logs=db.optJSONObject("logs") ?: JSONObject()
  val history=db.optJSONArray("history") ?: JSONArray()
  val plan=splits[split].exercises.take(splits[split].counts[level])
+ fun previous(name:String):JSONArray?{for(i in history.length()-1 downTo 0){val rows=history.optJSONObject(i)?.optJSONObject("logs")?.optJSONArray(name);if(rows!=null)return rows};return null}
+ var confirmFinish by remember{mutableStateOf(false)}
  fun elapsed(key:String):Long=db.optLong(key+"Total")+(if(db.optLong(key)>0)(now-db.optLong(key)).coerceAtLeast(0) else 0)
  fun toggle(key:String){val total=elapsed(key);save{if(it.optLong(key)>0){it.put(key+"Total",total);it.put(key,0)}else it.put(key,System.currentTimeMillis())}}
  fun time(ms:Long)=String.format(java.util.Locale.US,"%02d:%02d",ms/60000,ms/1000%60)
@@ -101,11 +103,13 @@ class MainActivity:ComponentActivity(){
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("0${index+1} / EXERCISE",color=accent,style=MaterialTheme.typography.labelSmall);TextButton(onClick={selected=ex}){Text("Details")}}
  Text(ex.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
  Text(ex.primary,color=accent);Text(ex.secondary,color=Color.Gray,style=MaterialTheme.typography.bodySmall)
+ val lastRows=previous(ex.name);if(lastRows!=null){val best=(0 until lastRows.length()).mapNotNull{lastRows.optJSONObject(it)?.takeIf{row->row.optBoolean("done")}?.optDouble("kg",0.0)}.maxOrNull();if(best!=null)Text("Previous best: $best kg",color=accent,style=MaterialTheme.typography.labelMedium)}
  Row(Modifier.fillMaxWidth()){Text("SET",Modifier.weight(.6f),color=Color.Gray);Text("KG",Modifier.weight(1f),color=Color.Gray);Text("REPS",Modifier.weight(1f),color=Color.Gray);Text("DONE",color=Color.Gray)}
  repeat(3){i->
  val entry=rows.optJSONObject(i)
- var kg by remember(ex.name,i,entry?.optString("kg")){mutableStateOf(entry?.optString("kg")?:"")}
- var reps by remember(ex.name,i,entry?.optString("reps")){mutableStateOf(entry?.optString("reps")?:"10")}
+ val prior=previous(ex.name)?.optJSONObject(i)
+ var kg by remember(ex.name,i,entry?.optString("kg")){mutableStateOf(entry?.optString("kg")?:prior?.optString("kg")?:"")}
+ var reps by remember(ex.name,i,entry?.optString("reps")){mutableStateOf(entry?.optString("reps")?:prior?.optString("reps")?:"10")}
  val checked=entry?.optBoolean("done")==true
  var invalid by remember(ex.name,i){mutableStateOf(false)}
  Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -117,7 +121,7 @@ class MainActivity:ComponentActivity(){
  }
  Row{listOf(60,90,150).forEach{sec->TextButton(onClick={save{it.put("rest",System.currentTimeMillis()+sec*1000L)}}){Text("${sec}s")}}}
  }}
- };Panel{Text("Cardio · "+time(elapsed("cardio")));OutlinedButton(onClick={toggle("cardio")}){Text("Start / pause cardio")}};Button(onClick={val w=elapsed("work");val c=elapsed("cardio");save{d->val h=d.optJSONArray("history")?:JSONArray();h.put(JSONObject().put("split",splits[split].name).put("date",System.currentTimeMillis()).put("volume",volume(logs)).put("work",w).put("cardio",c).put("logs",logs).put("notes",d.optJSONObject("notes")?:JSONObject()));d.put("history",h);d.put("active",false);listOf("work","workTotal","cardio","cardioTotal","rest","logs","notes").forEach{d.remove(it)}};page="History"}){Text("Finish workout")}}
+ };Panel{Text("Cardio · "+time(elapsed("cardio")));OutlinedButton(onClick={toggle("cardio")}){Text("Start / pause cardio")}};Button(onClick={confirmFinish=true}){Text("Finish workout")};if(confirmFinish)AlertDialog(onDismissRequest={confirmFinish=false},title={Text("Finish session?")},text={Text("Save completed sets to your training journal.")},dismissButton={TextButton(onClick={confirmFinish=false}){Text("Keep training")}},confirmButton={TextButton(onClick={confirmFinish=false;val w=elapsed("work");val c=elapsed("cardio");save{d->val h=d.optJSONArray("history")?:JSONArray();h.put(JSONObject().put("split",splits[split].name).put("date",System.currentTimeMillis()).put("volume",volume(logs)).put("work",w).put("cardio",c).put("logs",logs).put("notes",d.optJSONObject("notes")?:JSONObject()));d.put("history",h);d.put("active",false);listOf("work","workTotal","cardio","cardioTotal","rest","logs","notes").forEach{d.remove(it)}};page="History"}){Text("Save session")}})}
  }
  "History"->{
  Text("TRAINING JOURNAL",color=accent,letterSpacing=2.sp)
