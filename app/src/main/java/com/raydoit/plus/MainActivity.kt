@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -53,10 +56,11 @@ class MainActivity:ComponentActivity(){
  fun volume(o:JSONObject):Double {var v=0.0;for(k in o.keys()){val a=o.optJSONArray(k)?:continue;for(i in 0 until a.length()){val s=a.optJSONObject(i)?:continue;if(s.optBoolean("done"))v+=s.optDouble("kg",0.0)*s.optInt("reps")}};return v}
  val accent=Color(0xFFD4FA45)
  MaterialTheme(colorScheme=darkColorScheme(primary=accent,onPrimary=Color(0xFF101114),background=Color(0xFF101114),surface=Color(0xFF202126),surfaceVariant=Color(0xFF303136))){
- Scaffold(bottomBar={NavigationBar{listOf("Home","Workout","History","Progress","Settings").forEachIndexed{i,p->NavigationBarItem(selected=page==p,onClick={selected=null;page=p},icon={Text(listOf("⌂","◈","▤","↗","⚙")[i])},label={Text(p)})}}}){padding->
+ Scaffold(bottomBar={NavigationBar{listOf("Home","Workout","History","Progress","Settings").forEachIndexed{i,p->NavigationBarItem(selected=page==p,onClick={selected=null;page=p},icon={NavGlyph(i,page==p)},label={Text(p)})}}}){padding->
  Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
  Text("RAYDOIT / PLUS",color=accent,fontWeight=FontWeight.Bold)
- when(page){
+ Crossfade(targetState=page,label="screen"){screen->
+ when(screen){
  "Home"->{
  Text("TRAINING OVERVIEW",color=Color.Gray,letterSpacing=2.sp,style=MaterialTheme.typography.labelMedium)
  Text("Built to get\nstronger.",style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Black)
@@ -184,6 +188,7 @@ class MainActivity:ComponentActivity(){
  }
  }
  }
+ }
 }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp)){Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)}}
 
@@ -202,7 +207,7 @@ class MainActivity:ComponentActivity(){
  val w=size.width;val h=size.height
  fun oval(x:Float,y:Float,ww:Float,hh:Float,c:Color){drawOval(c,Offset(x*w,y*h),Size(ww*w,hh*h))}
  oval(.39f,.02f,.22f,.13f,base)
- oval(.29f,.15f,.42f,.38f,base)
+ val outline=Path().apply{moveTo(.43f*w,.13f*h);lineTo(.57f*w,.13f*h);lineTo(.60f*w,.17f*h);quadraticBezierTo(.79f*w,.16f*h,.80f*w,.30f*h);lineTo(.87f*w,.55f*h);lineTo(.76f*w,.60f*h);lineTo(.67f*w,.35f*h);lineTo(.65f*w,.51f*h);lineTo(.70f*w,.73f*h);lineTo(.68f*w,.97f*h);lineTo(.52f*w,.97f*h);lineTo(.50f*w,.59f*h);lineTo(.48f*w,.97f*h);lineTo(.32f*w,.97f*h);lineTo(.30f*w,.73f*h);lineTo(.35f*w,.51f*h);lineTo(.33f*w,.35f*h);lineTo(.24f*w,.60f*h);lineTo(.13f*w,.55f*h);lineTo(.20f*w,.30f*h);quadraticBezierTo(.21f*w,.16f*h,.40f*w,.17f*h);close()};drawPath(outline,base)
  for(side in 0..1){
  val x=if(side==0).19f else .65f
  oval(x,.17f,.16f,.14f,shade(if(back)"rear delts" else "front delts","side delts"))
@@ -221,4 +226,20 @@ class MainActivity:ComponentActivity(){
  }
  Row(horizontalArrangement=Arrangement.spacedBy(16.dp)){Text("● Primary",color=main);Text("● Secondary",color=assist)}
  Text("Simplified muscle illustration",style=MaterialTheme.typography.labelSmall,color=Color.Gray)
+}
+
+@Composable private fun NavGlyph(index:Int,selected:Boolean){
+ val color=if(selected)Color(0xFFD4FA45) else Color(0xFFA1A1AA)
+ Canvas(Modifier.size(24.dp)){
+ val u=size.width/24f
+ fun line(x:Float,y:Float,a:Float,b:Float){drawLine(color,Offset(x*u,y*u),Offset(a*u,b*u),2*u,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
+ fun rect(x:Float,y:Float,w:Float,h:Float){drawRect(color,Offset(x*u,y*u),Size(w*u,h*u),style=Stroke(1.8f*u))}
+ when(index){
+ 0->{line(3f,11f,12f,3f);line(12f,3f,21f,11f);line(5f,10f,5f,21f);line(19f,10f,19f,21f);line(5f,21f,19f,21f);rect(10f,14f,4f,7f)}
+ 1->{line(5f,12f,19f,12f);rect(3f,7f,4f,10f);rect(17f,7f,4f,10f);line(1f,10f,1f,14f);line(23f,10f,23f,14f)}
+ 2->{rect(3f,5f,18f,16f);line(3f,10f,21f,10f);line(7f,3f,7f,7f);line(17f,3f,17f,7f);line(7f,14f,11f,14f);line(7f,17f,15f,17f)}
+ 3->{line(3f,20f,21f,20f);line(3f,20f,3f,4f);line(6f,15f,11f,10f);line(11f,10f,15f,13f);line(15f,13f,21f,5f)}
+ else->{drawCircle(color,8*u,style=Stroke(2*u));drawCircle(color,3*u,style=Stroke(2*u));for(i in 0..7){val a=i*Math.PI/4;line((12+8*kotlin.math.cos(a)).toFloat(),(12+8*kotlin.math.sin(a)).toFloat(),(12+11*kotlin.math.cos(a)).toFloat(),(12+11*kotlin.math.sin(a)).toFloat())}}
+ }
+ }
 }
