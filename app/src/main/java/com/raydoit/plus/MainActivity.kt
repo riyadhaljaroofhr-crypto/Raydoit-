@@ -3,6 +3,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,13 +44,44 @@ class MainActivity:ComponentActivity(){
  fun toggle(key:String){val total=elapsed(key);save{if(it.optLong(key)>0){it.put(key+"Total",total);it.put(key,0)}else it.put(key,System.currentTimeMillis())}}
  fun time(ms:Long)=String.format(java.util.Locale.US,"%02d:%02d",ms/60000,ms/1000%60)
  fun volume(o:JSONObject):Double {var v=0.0;for(k in o.keys()){val a=o.optJSONArray(k)?:continue;for(i in 0 until a.length()){val s=a.optJSONObject(i)?:continue;if(s.optBoolean("done"))v+=s.optDouble("kg",0.0)*s.optInt("reps")}};return v}
- val accent=Color(0xFF8DDCFF)
- MaterialTheme(colorScheme=darkColorScheme(primary=accent,onPrimary=Color(0xFF092330),background=Color(0xFF101522),surface=Color(0xFF1C2637),surfaceVariant=Color(0xFF263449))){
+ val accent=Color(0xFFD4FA45)
+ MaterialTheme(colorScheme=darkColorScheme(primary=accent,onPrimary=Color(0xFF101114),background=Color(0xFF101114),surface=Color(0xFF202126),surfaceVariant=Color(0xFF303136))){
  Scaffold(bottomBar={NavigationBar{listOf("Home","Workout","History","Progress","Settings").forEachIndexed{i,p->NavigationBarItem(selected=page==p,onClick={selected=null;page=p},icon={Text(listOf("⌂","◈","▤","↗","⚙")[i])},label={Text(p)})}}}){padding->
  Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
  Text("RAYDOIT / PLUS",color=accent,fontWeight=FontWeight.Bold)
  when(page){
- "Home"->{Text("Make today count.",style=MaterialTheme.typography.headlineLarge);Panel{Text(if(active)"SESSION IN PROGRESS" else "YOUR NEXT SESSION",color=accent);Text(if(active)splits[split].name else "Ready to train?",style=MaterialTheme.typography.headlineMedium);Button(onClick={page="Workout"}){Text(if(active)"Resume workout" else "Start training")}};Panel{Text("Training overview");Text("${history.length()} sessions",style=MaterialTheme.typography.headlineMedium)}}
+ "Home"->{
+ Text("TRAINING OVERVIEW",color=Color.Gray,letterSpacing=2.sp,style=MaterialTheme.typography.labelMedium)
+ Text("Built to get\nstronger.",style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Black)
+ val last=history.optJSONObject(history.length()-1)?.optString("split")
+ val next=if(active)split else ((splits.take(4).indexOfFirst{it.name==last}+1)%4)
+ Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF39442A),Color(0xFF202126))),RoundedCornerShape(28.dp)).padding(24.dp)){
+ Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Text(if(active)"LIVE SESSION" else "NEXT SESSION",color=accent,letterSpacing=2.sp)
+ Text(splits[next].name,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+ Text("${splits[next].counts[level]} exercises  /  ${levels[level]}")
+ Button(onClick={if(!active)split=next;page="Workout"},modifier=Modifier.fillMaxWidth().height(54.dp)){Text(if(active)"RESUME WORKOUT" else "START WORKOUT",fontWeight=FontWeight.Bold)}
+ }}
+ Text("Weekly activity",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+ val calendar=java.util.Calendar.getInstance()
+ val day=calendar.get(java.util.Calendar.DAY_OF_WEEK)
+ calendar.add(java.util.Calendar.DAY_OF_YEAR,-((day+5)%7))
+ val fmt=java.text.SimpleDateFormat("yyyyMMdd",java.util.Locale.US)
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+ listOf("M","T","W","T","F","S","S").forEach{label->
+ val date=fmt.format(calendar.time)
+ val hit=(0 until history.length()).any{fmt.format(java.util.Date(history.optJSONObject(it)?.optLong("date")?:0))==date}
+ Column(Modifier.weight(1f),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){Text(label,color=Color.Gray);Box(Modifier.fillMaxWidth().height(44.dp).background(if(hit)accent else Color(0xFF27282D),RoundedCornerShape(10.dp)),contentAlignment=androidx.compose.ui.Alignment.Center){if(hit)Text("✓",color=Color.Black)}}
+ calendar.add(java.util.Calendar.DAY_OF_YEAR,1)
+ }}
+ Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+ Card(Modifier.weight(1f)){Column(Modifier.padding(16.dp)){Text("SESSIONS",color=Color.Gray);Text(history.length().toString(),style=MaterialTheme.typography.displaySmall,color=accent)}}
+ Card(Modifier.weight(1f)){Column(Modifier.padding(16.dp)){Text("VOLUME · KG",color=Color.Gray);Text(String.format(java.util.Locale.US,"%.1f", (0 until history.length()).sumOf{history.optJSONObject(it)?.optDouble("volume",0.0)?:0.0}),style=MaterialTheme.typography.headlineMedium,color=accent)}}
+ }
+ Text("Recent performance",style=MaterialTheme.typography.titleLarge)
+ val values=(maxOf(0,history.length()-7) until history.length()).map{history.optJSONObject(it)?.optDouble("volume",0.0)?:0.0}
+ if(values.isEmpty())Text("Complete a session to see your progress.",color=Color.Gray) else Canvas(Modifier.fillMaxWidth().height(110.dp)){val peak=values.maxOrNull()?.coerceAtLeast(1.0)?:1.0;val step=size.width/values.size;values.forEachIndexed{i,v->val h=(size.height*v/peak).toFloat();drawRect(accent,Offset(i*step+step*.15f,size.height-h),Size(step*.7f,h))}}
+ }
  "Workout"->{
  if(!active){Text("Build your session",style=MaterialTheme.typography.headlineLarge);Text("01 / Energy");levels.forEachIndexed{i,l->FilterChip(selected=level==i,onClick={level=i},label={Text(l)})};Text("02 / Training split");splits.forEachIndexed{i,s->OutlinedButton(onClick={split=i},modifier=Modifier.fillMaxWidth()){Text((if(split==i)"✓  " else "")+s.name+" · "+s.counts[level])}};Text("03 / Preview");plan.forEach{Text(it.name+" · "+it.primary)};Button(onClick={save{it.put("active",true);it.put("split",split);it.put("level",level);it.put("work",System.currentTimeMillis());it.put("logs",JSONObject())}}){Text("Begin session")}}
  else if(selected!=null){val ex=selected!!;TextButton(onClick={selected=null}){Text("← Workout")};Text(ex.name,style=MaterialTheme.typography.headlineLarge);Panel{Text("PRIMARY / "+ex.primary,color=accent);Text("SECONDARY / "+ex.secondary)};val a=logs.optJSONArray(ex.name)?:JSONArray();val weights=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("kg")?:""})};val reps=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optString("reps")?:"10"})};val done=remember(ex.name){mutableStateListOf(*Array(3){a.optJSONObject(it)?.optBoolean("done")?:false})};var note by remember(ex.name){mutableStateOf(db.optJSONObject("notes")?.optString(ex.name)?:"")};var error by remember{mutableStateOf("")};Panel{Text("SET / KG / REPS");repeat(3){i->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Text("${i+1}");OutlinedTextField(weights[i],{weights[i]=it},Modifier.weight(1f),label={Text("kg")},singleLine=true);OutlinedTextField(reps[i],{reps[i]=it},Modifier.weight(1f),label={Text("reps")},singleLine=true);Checkbox(done[i],{done[i]=it})}}};Panel{Text("REST  "+time((db.optLong("rest")-now).coerceAtLeast(0)));Row{listOf(60,90,150).forEach{s->TextButton(onClick={save{it.put("rest",System.currentTimeMillis()+s*1000L)}}){Text("${s}s")}}}};OutlinedTextField(note,{note=it},label={Text("Training note")});Text(error);Button(onClick={if((0..2).any{done[it]&&((weights[it].toDoubleOrNull()?.let{v->v.isFinite()&&v>=0}!=true)||(reps[it].toIntOrNull()?:0)<1)})error="Enter valid weight and reps" else {save{d->val l=d.optJSONObject("logs")?:JSONObject();val rows=JSONArray();repeat(3){i->rows.put(JSONObject().put("kg",weights[i].toDoubleOrNull()?.takeIf{it.isFinite()}?:0).put("reps",reps[i].toIntOrNull()?:0).put("done",done[i]))};l.put(ex.name,rows);d.put("logs",l);val n=d.optJSONObject("notes")?:JSONObject();n.put(ex.name,note);d.put("notes",n)};selected=null}}){Text("Save exercise")}}
